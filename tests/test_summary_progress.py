@@ -21,6 +21,7 @@ LIMIT = timedelta(hours=1, minutes=30)  # assumption D, the requirement
 SURVEY_ID = 1
 OTHER_SURVEY_ID = 2
 WAITING = 0  # `Summary.http_status` of a job the daemon has not taken yet
+DONE = 200
 
 
 @pytest.fixture
@@ -31,16 +32,16 @@ def session():
         yield session
 
 
-def add_waiting_jobs(session, survey_id):
+def add_jobs(session, survey_id, status):
     session.add_all(
-        Summary(survey_id=survey_id, http_status=WAITING)
+        Summary(survey_id=survey_id, http_status=status)
         for _ in range(JOBS_PER_SURVEY)
     )
     session.commit()
 
 
 def test_one_survey_alone_shows_its_typical_wait_within_the_limit(session):
-    add_waiting_jobs(session, SURVEY_ID)
+    add_jobs(session, SURVEY_ID, WAITING)
 
     result = progress(session, SURVEY_ID)
 
@@ -52,10 +53,19 @@ def test_one_survey_alone_shows_its_typical_wait_within_the_limit(session):
 def test_the_estimate_counts_the_waiting_jobs_of_every_survey(session):
     # The daemon takes jobs from one shared queue, whatever the survey: this
     # survey may wait behind the other one.
-    add_waiting_jobs(session, SURVEY_ID)
-    add_waiting_jobs(session, OTHER_SURVEY_ID)
+    add_jobs(session, SURVEY_ID, WAITING)
+    add_jobs(session, OTHER_SURVEY_ID, WAITING)
 
     result = progress(session, SURVEY_ID)
 
     time_left = timedelta(seconds=result.estimated_seconds_left)
     assert time_left == 2 * JOBS_PER_SURVEY * TYPICAL_JOB  # 3,400 s, about 57 min
+
+
+def test_a_finished_survey_has_no_time_left_even_if_another_one_waits(session):
+    add_jobs(session, SURVEY_ID, DONE)
+    add_jobs(session, OTHER_SURVEY_ID, WAITING)
+
+    result = progress(session, SURVEY_ID)
+
+    assert timedelta(seconds=result.estimated_seconds_left) == timedelta(0)
