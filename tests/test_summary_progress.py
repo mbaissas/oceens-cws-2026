@@ -19,6 +19,7 @@ TYPICAL_JOB = timedelta(seconds=20)  # assumption B
 LIMIT = timedelta(hours=1, minutes=30)  # assumption D, the requirement
 
 SURVEY_ID = 1
+OTHER_SURVEY_ID = 2
 WAITING = 0  # `Summary.http_status` of a job the daemon has not taken yet
 
 
@@ -30,15 +31,31 @@ def session():
         yield session
 
 
-def test_one_survey_alone_shows_its_typical_wait_within_the_limit(session):
+def add_waiting_jobs(session, survey_id):
     session.add_all(
-        Summary(survey_id=SURVEY_ID, http_status=WAITING)
+        Summary(survey_id=survey_id, http_status=WAITING)
         for _ in range(JOBS_PER_SURVEY)
     )
     session.commit()
+
+
+def test_one_survey_alone_shows_its_typical_wait_within_the_limit(session):
+    add_waiting_jobs(session, SURVEY_ID)
 
     result = progress(session, SURVEY_ID)
 
     time_left = timedelta(seconds=result.estimated_seconds_left)
     assert time_left == JOBS_PER_SURVEY * TYPICAL_JOB  # 1,700 s, about 28 min
     assert time_left <= LIMIT
+
+
+def test_the_estimate_counts_the_waiting_jobs_of_every_survey(session):
+    # The daemon takes jobs from one shared queue, whatever the survey: this
+    # survey may wait behind the other one.
+    add_waiting_jobs(session, SURVEY_ID)
+    add_waiting_jobs(session, OTHER_SURVEY_ID)
+
+    result = progress(session, SURVEY_ID)
+
+    time_left = timedelta(seconds=result.estimated_seconds_left)
+    assert time_left == 2 * JOBS_PER_SURVEY * TYPICAL_JOB  # 3,400 s, about 57 min
