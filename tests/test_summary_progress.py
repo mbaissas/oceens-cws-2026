@@ -22,6 +22,7 @@ SURVEY_ID = 1
 OTHER_SURVEY_ID = 2
 WAITING = 0  # `Summary.http_status` of a job the daemon has not taken yet
 DONE = 200
+TIMED_OUT = 504  # any status other than waiting or done is an error
 
 
 @pytest.fixture
@@ -32,10 +33,10 @@ def session():
         yield session
 
 
-def add_jobs(session, survey_id, status):
+def add_jobs(session, survey_id, status, count=JOBS_PER_SURVEY):
     session.add_all(
         Summary(survey_id=survey_id, http_status=status)
-        for _ in range(JOBS_PER_SURVEY)
+        for _ in range(count)
     )
     session.commit()
 
@@ -69,3 +70,33 @@ def test_a_finished_survey_has_no_time_left_even_if_another_one_waits(session):
     result = progress(session, SURVEY_ID)
 
     assert timedelta(seconds=result.estimated_seconds_left) == timedelta(0)
+
+
+def test_a_survey_in_progress_counts_its_own_jobs_only(session):
+    add_jobs(session, SURVEY_ID, DONE, count=70)
+    add_jobs(session, SURVEY_ID, TIMED_OUT, count=5)
+    add_jobs(session, SURVEY_ID, WAITING, count=10)
+    add_jobs(session, OTHER_SURVEY_ID, DONE)
+
+    result = progress(session, SURVEY_ID)
+
+    assert (result.done, result.errors, result.total) == (70, 5, 85)
+    assert not result.finished
+
+
+def test_a_survey_is_finished_even_if_some_jobs_failed(session):
+    # The daemon never retries a failed job: nothing is left to wait for.
+    add_jobs(session, SURVEY_ID, DONE, count=80)
+    add_jobs(session, SURVEY_ID, TIMED_OUT, count=5)
+
+    result = progress(session, SURVEY_ID)
+
+    assert (result.done, result.errors, result.total) == (80, 5, 85)
+    assert result.finished
+
+
+def test_a_survey_with_no_job_is_not_finished(session):
+    result = progress(session, SURVEY_ID)
+
+    assert (result.done, result.errors, result.total) == (0, 0, 0)
+    assert not result.finished
