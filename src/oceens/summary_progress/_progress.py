@@ -26,8 +26,15 @@ def progress(session, survey_id):
     The estimate counts the waiting jobs of every survey: the daemon takes
     them from one shared queue, so a survey may wait behind all the others.
     """
-    waiting_jobs = session.exec(
-        select(func.count(Summary.summary_id)).where(Summary.http_status == _WAITING)
-    ).one()
+    waiting_jobs = select(func.count(Summary.summary_id)).where(
+        Summary.http_status == _WAITING
+    )
 
-    return SurveyProgress(estimated_seconds_left=waiting_jobs * SECONDS_PER_JOB)
+    survey_waiting = session.exec(
+        waiting_jobs.where(Summary.survey_id == survey_id)
+    ).one()
+    if survey_waiting == 0:
+        return SurveyProgress(estimated_seconds_left=0)
+
+    queue_waiting = session.exec(waiting_jobs).one()
+    return SurveyProgress(estimated_seconds_left=queue_waiting * SECONDS_PER_JOB)
