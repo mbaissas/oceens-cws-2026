@@ -33,7 +33,7 @@ src/oceens/
 ```
 
 A package under `src/oceens/` is `core`, `models`, `routers`, `services`,
-`seed_data` or `llm_utils` — an immediate subdirectory with an `__init__.py`.
+`seed_data`, `summary_progress` or `llm_utils` — an immediate subdirectory with an `__init__.py`.
 `static/` and `templates/` hold no Python, so they are not packages. The modules
 sitting beside them (`main.py`, `sondage_loader.py`...) are outside every
 package: they may use any of them, and are bound by each one's interface like
