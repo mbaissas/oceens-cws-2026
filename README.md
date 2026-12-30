@@ -546,13 +546,13 @@ OceENS/
 ├── tach.toml                     # The package boundary rule, checked by `tach check`
 │
 ├── .github/workflows/
-│   └── architecture.yml          #   The boundary rule, run on every push and pull request
+│   └── architecture.yml          #   The boundary rule and the tests, run on every push and pull request
 │
 ├── scripts/
 │   └── check_cycles.py           #   Rejects import cycles between packages
 │
 ├── docs/
-│   ├── smoke-test.md             #   Manual validation procedure (behaviour is not in CI)
+│   ├── smoke-test.md             #   Manual validation procedure (most behaviour is not in CI)
 │   ├── adr/                      #   Architecture decision records
 │   └── agents/                   #   Issue tracker, triage labels, domain docs
 │
@@ -716,9 +716,9 @@ duplicates are refused.
 
 ## Validating a change
 
-The automated tests are still few (`uv run pytest`), and CI covers the architecture rules
-only (`.github/workflows/architecture.yml`, on every push and pull request), so behaviour
-is mostly on you: before proposing a change, run the tests, then the
+The automated tests are still few (`uv run pytest`), and CI runs them with the architecture
+rules (`.github/workflows/architecture.yml`, on every push and pull request). Most of the
+behaviour is still on you: before proposing a change, run the tests, then the
 manual procedure in **[docs/smoke-test.md](docs/smoke-test.md)**: static checks, startup
 from a fresh clone, Docker, exit codes on invalid configuration, and the LLM key. Then
 test the routes your change touches, on a throwaway SQLite database (never a copy of
