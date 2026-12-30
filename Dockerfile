@@ -37,5 +37,11 @@ RUN uv sync --frozen
 # connaît l'adresse de son proxy la donne à la place (`-e FORWARDED_ALLOW_IPS=…`).
 ENV FORWARDED_ALLOW_IPS="*"
 
+# The commit this image is built from: `docker build --build-arg REVISION=<commit>`.
+# The app sends it back in the `X-Revision` header, so a deploy knows which image
+# answers. Placed last: a new commit does not rebuild the layers above.
+ARG REVISION=unknown
+ENV REVISION=$REVISION
+
 # `oceens` est le point d'entrée installé avec le paquet (uvicorn sur 0.0.0.0:8000).
 CMD ["oceens"]

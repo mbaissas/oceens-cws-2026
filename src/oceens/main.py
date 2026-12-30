@@ -174,6 +174,17 @@ def create_app():
             return RedirectResponse(url="/", status_code=303)
         return response
 
+    # The commit the image was built from (Dockerfile, `ARG REVISION`).
+    revision = os.environ.get("REVISION", "unknown")
+
+    # Added last, so it runs around the others: redirects carry the header too.
+    @app.middleware("http")
+    async def send_revision(request: Request, call_next):
+        """Say on every response which commit is running."""
+        response = await call_next(request)
+        response.headers["X-Revision"] = revision
+        return response
+
     # Routeur d'authentification (login/logout/callback Azure Entra ID)
     app.include_router(auth_router)
 
