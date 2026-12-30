@@ -45,10 +45,20 @@ def progress(session, survey_id):
     done = jobs_by_status.get(_DONE, 0)
     waiting = jobs_by_status.get(_WAITING, 0)
 
+    # This second query is needed: `waiting` holds this survey's jobs only, and
+    # the jobs of the other surveys wait in the same queue.
+    queue_waiting = 0
+    if waiting > 0:
+        queue_waiting = session.exec(
+            select(func.count(Summary.summary_id)).where(
+                Summary.http_status == _WAITING
+            )
+        ).one()
+
     return SurveyProgress(
         done=done,
         errors=total - done - waiting,
         total=total,
         finished=total > 0 and waiting == 0,
-        estimated_seconds_left=waiting * SECONDS_PER_JOB,
+        estimated_seconds_left=queue_waiting * SECONDS_PER_JOB,
     )
