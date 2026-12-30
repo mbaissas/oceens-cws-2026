@@ -45,6 +45,8 @@ def progress(session, survey_id):
     done = jobs_by_status.get(_DONE, 0)
     waiting = jobs_by_status.get(_WAITING, 0)
 
+    # This second query is needed: `waiting` holds this survey's jobs only, and
+    # the jobs of the other surveys wait in the same queue.
     queue_waiting = 0
     if waiting > 0:
         queue_waiting = session.exec(
