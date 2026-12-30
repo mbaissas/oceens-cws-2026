@@ -9,6 +9,7 @@ from oceens.models import Answer, Question, Submission, Summary
 from oceens.core.dependencies import logger
 from oceens.core import check_survey_access_and_status
 from oceens.core.security import parse_rprm_formations, require_roles
+from oceens.summary_progress._progress import SECONDS_PER_JOB
 
 router = APIRouter(tags=["API"], prefix="/api")
 
@@ -93,6 +94,7 @@ def generate_summaries(request: Request, survey_id: int, request_data: SummaryRe
         # Construire une ligne Summary par combinaison, en attente (http_status=0)
         rows_to_insert = [{"survey_id":survey_id, "module_id":a[0], "teacher":a[1], "question_id":a[2], "prompt_id":prompt_id, "http_status":0, "summary_text":None, "metadata_text":None} for a in answers]
         logger.info("Résumés à insérer : %s", rows_to_insert)
+        logger.info("Durée prévue : %s s", len(rows_to_insert) * SECONDS_PER_JOB)
 
         # Insertion en masse dans la file de synthèses
         session.exec(insert(Summary),params=rows_to_insert)
