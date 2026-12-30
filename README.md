@@ -551,7 +551,7 @@ OceENS/
 ├── tach.toml                     # The package boundary rule, checked by `tach check`
 │
 ├── .github/workflows/
-│   └── architecture.yml          #   The boundary rule and the tests, run on every push and pull request
+│   └── architecture.yml          #   The checks on every push, then the deploy to staging
 │
 ├── scripts/
 │   └── check_cycles.py           #   Rejects import cycles between packages

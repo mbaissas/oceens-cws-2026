@@ -1,0 +1,120 @@
+# One deploy to one environment: write its settings, run the image, then wait
+# until that image answers. Adapted from the course's worked example.
+#
+# The caller has already logged in to Azure, as its GitHub Environment.
+name: Deploy to App Service
+description: Run one image on one App Service app, and wait until it answers.
+
+inputs:
+  image:
+    description: The image to run, tagged with the commit it was built from.
+    required: true
+  resource-group:
+    description: The resource group that holds the app.
+    required: true
+  app-name:
+    description: The app's name in Azure, without the random suffix of its address.
+    required: true
+  secret-key:
+    description: This environment's SECRET_KEY.
+    required: true
+  dev-login-key:
+    description: This environment's DEV_LOGIN_KEY.
+    required: true
+
+outputs:
+  url:
+    description: The app's address.
+    value: ${{ steps.address.outputs.url }}
+
+runs:
+  using: composite
+  steps:
+    # The address has a random suffix and a region, so it cannot be guessed
+    # from the app's name: Azure is asked for it.
+    - name: Read the app's address in Azure
+      id: address
+      shell: bash
+      env:
+        RESOURCE_GROUP: ${{ inputs.resource-group }}
+        APP_NAME: ${{ inputs.app-name }}
+      run: |
+        host=$(az webapp show --resource-group "$RESOURCE_GROUP" --name "$APP_NAME" --query defaultHostName --output tsv)
+        if [ -z "$host" ]; then
+          echo "Azure gives no address for $APP_NAME" >&2
+          exit 1
+        fi
+        echo "url=https://$host" >> "$GITHUB_OUTPUT"
+
+    # --output none: without it, the command prints every setting back, secrets
+    # included.
+    #
+    # - WEBSITES_PORT: the app listens on 8000, App Service expects 80.
+    # - WEBSITES_ENABLE_APP_SERVICE_STORAGE=false: the SQLite file stays on the
+    #   container's own disk. It is created and seeded again at every start.
+    # - AUTH_MODE=dev: demo data and no real user. The sign-in page asks for
+    #   this environment's DEV_LOGIN_KEY.
+    # - RUN_SUMMARIES_DAEMON=1: the container is the only process, so the app
+    #   starts the daemon itself.
+    - name: Write this environment's settings
+      shell: bash
+      env:
+        RESOURCE_GROUP: ${{ inputs.resource-group }}
+        APP_NAME: ${{ inputs.app-name }}
+        SECRET_KEY: ${{ inputs.secret-key }}
+        DEV_LOGIN_KEY: ${{ inputs.dev-login-key }}
+      run: |
+        az webapp config appsettings set \
+          --resource-group "$RESOURCE_GROUP" --name "$APP_NAME" --output none \
+          --settings \
+            WEBSITES_PORT=8000 \
+            WEBSITES_ENABLE_APP_SERVICE_STORAGE=false \
+            AUTH_MODE=dev \
+            RUN_SUMMARIES_DAEMON=1 \
+            "SECRET_KEY=$SECRET_KEY" \
+            "DEV_LOGIN_KEY=$DEV_LOGIN_KEY"
+
+    - name: Run the image
+      shell: bash
+      env:
+        RESOURCE_GROUP: ${{ inputs.resource-group }}
+        APP_NAME: ${{ inputs.app-name }}
+        IMAGE: ${{ inputs.image }}
+      run: |
+        az webapp config container set \
+          --resource-group "$RESOURCE_GROUP" --name "$APP_NAME" --output none \
+          --container-image-name "$IMAGE"
+        running=$(az webapp config show --resource-group "$RESOURCE_GROUP" --name "$APP_NAME" --query linuxFxVersion --output tsv)
+        if [ "$running" != "DOCKER|$IMAGE" ]; then
+          echo "$APP_NAME is set to $running, not $IMAGE" >&2
+          exit 1
+        fi
+        echo "$APP_NAME is set to $IMAGE"
+
+    # App Service keeps the previous container answering until the new one has
+    # started. A 200 alone may come from the previous one, so this step waits
+    # for a 200 whose X-Revision is the commit in the image's tag.
+    #
+    # The limit, 700 s, is the course's: twice its slowest start.
+    - name: Wait until the new image answers
+      shell: bash
+      env:
+        URL: ${{ steps.address.outputs.url }}
+        IMAGE: ${{ inputs.image }}
+      run: |
+        commit="${IMAGE##*:}"
+        limit=700
+        SECONDS=0
+        while true; do
+          answer=$(curl -s -o /dev/null -w '%{http_code} %header{x-revision}' --max-time 30 "$URL/dev/login" || true)
+          if [ "$answer" = "200 $commit" ]; then
+            echo "$URL answers 200 from $commit, after $SECONDS s"
+            exit 0
+          fi
+          echo "$SECONDS s: got '$answer', waiting for '200 $commit'"
+          if [ "$SECONDS" -ge "$limit" ]; then
+            echo "$URL did not answer from $commit within $limit s" >&2
+            exit 1
+          fi
+          sleep 15
+        done
