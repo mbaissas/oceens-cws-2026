@@ -174,6 +174,17 @@ def create_app():
             return RedirectResponse(url="/", status_code=303)
         return response
 
+    # The commit the image was built from (Dockerfile, `ARG REVISION`).
+    revision = os.environ.get("REVISION", "unknown")
+
+    # Added last, so it runs around the others: redirects carry the header too.
+    @app.middleware("http")
+    async def send_revision(request: Request, call_next):
+        """Say on every response which commit is running."""
+        response = await call_next(request)
+        response.headers["X-Revision"] = revision
+        return response
+
     # Routeur d'authentification (login/logout/callback Azure Entra ID)
     app.include_router(auth_router)
 
@@ -205,13 +216,15 @@ app = create_app()
 # └──────────────────────────────────────────────────────────────────────┘
 
 
+# Réglages du serveur ASGI. Les proxys dont uvicorn croit `X-Forwarded-Proto`
+# n'y figurent pas exprès : uvicorn les lit dans FORWARDED_ALLOW_IPS (par défaut
+# 127.0.0.1 seul), que chaque déploiement règle sur son propre proxy.
+SERVER_OPTIONS = {"host": "0.0.0.0", "port": 8000}
+
+
 def run():
     """Point d'entrée de la commande `oceens` : démarre le serveur ASGI."""
-    uvicorn.run(
-        "oceens.main:app",
-        host="0.0.0.0",
-        port=8000,
-    )
+    uvicorn.run("oceens.main:app", **SERVER_OPTIONS)
 
 
 if __name__ == "__main__":
