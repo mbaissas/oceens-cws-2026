@@ -97,6 +97,17 @@ class ProductionSignals:
             return nullcontext()
         return self._named_context(distinct_id)
 
+    def user_context(self, email):
+        """PostHog context of work done for a user, outside their request.
+
+        A thread never takes the request's context: without one of its own, each
+        of its errors gets a new random id, and counts one more "user". An
+        exception that leaves this context is captured once, under `email`.
+        """
+        if self._client is None:
+            return nullcontext()
+        return self._named_context(email)
+
     @contextmanager
     def _named_context(self, distinct_id):
         with posthog.new_context(client=self._client):
