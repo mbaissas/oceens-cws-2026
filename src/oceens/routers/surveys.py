@@ -617,10 +617,10 @@ def submit_reponses(
             Question.is_optional == True,
         )
     ).all()
-    answers_by_question = {rep.question_id: rep for rep in submission.answers}
-    for question_id in optional_question_ids:
-        optional_answer = answers_by_question[question_id]
-        optional_answer.value = optional_answer.value.strip()
+    # Only the answers received: the form does not send a question left empty.
+    for rep in submission.answers:
+        if rep.question_id in optional_question_ids:
+            rep.value = rep.value.strip()
 
     try:
         with session.begin_nested():
