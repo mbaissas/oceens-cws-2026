@@ -2,7 +2,7 @@
 
 On 1 January 2027, from 15:02 UTC, production ran with four errors, added on purpose by [PR #14](https://github.com/mbaissas/oceens-cws-2026/pull/14). This document ranks them with what PostHog measured (C3.c), says which one we leave for later (C3.d), proves the first fix (C3.e), and corrects a signal that misled us (C3.f).
 
-**The traffic is simulated**: one person, signed in with demo accounts. We chose how many times each page was opened. Who each error reached, and what it cost them, is what we observed.
+**The traffic is simulated**: one person, signed in with demo accounts. We chose how many times each page was opened. Who each error reached, and what it cost them, is what we observed. People are named here by their role, and their emails are hidden on the screenshots.
 
 ## 1. What production measured
 
@@ -26,7 +26,7 @@ We rank by the real people reached and what the error costs them, then by the ra
 | Rank | Error | Why |
 |---|---|---|
 | **1** | 2. The answers are lost | 5 people, and each one loses all their answers |
-| **2** | 1. The export fails | 2 people cannot export one survey. The answers are still there. |
+| **2** | 1. The export fails | 2 people, the administrator and the programme manager, cannot export one survey. The answers are still there. |
 | **3** | 4. The thread fails | 1 person, who sees nothing: the page is displayed |
 | **4** | 3. The price is missing | No person: the only "user" is the daemon |
 
@@ -57,7 +57,7 @@ We rank by the real people reached and what the error costs them, then by the ra
 | [Run #43](https://github.com/mbaissas/oceens-cws-2026/actions/runs/53163930239) | 16:11 to 16:14 | `deploy to staging` green, with commit `ede8af2` |
 | [Promotion #6](https://github.com/mbaissas/oceens-cws-2026/actions/runs/53166941957) | 16:35 to 16:37 | The image staging ran goes to production |
 
-A green pipeline only says that the fix ships. So we sent the same answers again in production, with the same five students: one by the form, four from the console.
+A green pipeline only says that the fix ships. So we sent the same answers again in production, with the same five students (11 to 15): one by the form, four from the console.
 
 | | Before the Promotion | After the Promotion |
 |---|---|---|
@@ -88,7 +88,7 @@ It reached production by [run #46](https://github.com/mbaissas/oceens-cws-2026/a
 | Errors | 8 | 10 |
 | Real people | 1 | 2 |
 | Users in PostHog | **8** | **2** |
-| Who they are | 8 random ids | 8 errors under one email, 2 under the other |
+| Who they are | 8 random ids | The administrator (8 errors) and the programme manager (2 errors) |
 
 PostHog's count is now the real one ([the list](evidence/c3f-error-list-after.png), [each error with its person](evidence/c3f-thread-users-after.png)).
 
