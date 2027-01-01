@@ -28,11 +28,16 @@ from opentelemetry.exporter.otlp.proto.http._log_exporter import OTLPLogExporter
 from opentelemetry.sdk._logs import LoggerProvider, LoggingHandler
 from opentelemetry.sdk._logs.export import BatchLogRecordProcessor
 from opentelemetry.sdk.resources import Resource
+import requests
 
 from oceens.core.auth import get_current_user
 
 # Chemin OTLP de PostHog Logs, ajouté à POSTHOG_HOST.
 LOGS_PATH = "/i/v1/logs"
+
+# The logs leave in one batch every 5 s, not every second: each batch opens its
+# own connection, and Azure limits the connections an app opens to the outside.
+LOGS_DELAY_MILLIS = 5_000
 
 # Les loggers qu'utilise le code d'OcéENS, plus `uvicorn.access`, qui écrit une
 # ligne par requête : de quoi compter les requêtes de chaque route. Sous
@@ -152,6 +157,18 @@ def read_settings():
     return token, host, environment
 
 
+def _logs_session():
+    """An HTTP session that opens a new connection for each batch of logs.
+
+    By default, the exporter keeps its connection for the next batch. The
+    network can drop it while it is idle, without a word: the next batch then
+    times out, and the exporter does not send it again.
+    """
+    session = requests.Session()
+    session.headers["Connection"] = "close"
+    return session
+
+
 def start(service_name):
     """Branche erreurs et logs sur PostHog, si les trois réglages sont posés.
 
@@ -179,7 +196,9 @@ def start(service_name):
             OTLPLogExporter(
                 endpoint=host + LOGS_PATH,
                 headers={"Authorization": f"Bearer {token}"},
-            )
+                session=_logs_session(),
+            ),
+            schedule_delay_millis=LOGS_DELAY_MILLIS,
         )
     )
     handler = LoggingHandler(logger_provider=logger_provider)
