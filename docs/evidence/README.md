@@ -14,3 +14,23 @@ What each image proves, and the pull request it comes from.
 | C2.e | [c2e-promotion-skips-red.png](c2e-promotion-skips-red.png) | The Promotion, started while staging was down: it skips the red run #25 and takes run #22, the last green deploy. Production stayed on `9c6ab57`. | [Promotion #2](https://github.com/mbaissas/oceens-cws-2026/actions/runs/52973029474) |
 | C2.f | [c2f-pr10-green-but-broken.png](c2f-pr10-green-but-broken.png) | What the pipeline does not see: PR #10 can merge with all its checks green, but its app cannot start. The test that would have caught it is in [pipeline.md](../pipeline.md#2-what-the-pipeline-does-not-see-c2f). | [PR #10](https://github.com/mbaissas/oceens-cws-2026/pull/10), fixed by [PR #11](https://github.com/mbaissas/oceens-cws-2026/pull/11) |
 | C2.g | No image | What one push would cost on a private repository, from our real durations, and how to reduce it. | [pipeline.md](../pipeline.md#3-what-a-push-costs-on-a-private-repository-c2g) |
+
+## C3: errors in production
+
+The analysis is in [production-errors.md](../production-errors.md). The traffic is simulated, with demo accounts. PostHog needs a password, so its pages are shown here as screenshots.
+
+| Point | Image | What it proves | Link |
+|---|---|---|---|
+| C3.a | [c3a-student-500.png](c3a-student-500.png) | In production, a student sends their answers and gets an error they cannot understand. All the tests were green: only production showed it. | [PR #14](https://github.com/mbaissas/oceens-cws-2026/pull/14) |
+| C3.b | [c3b-error-user.png](c3b-error-user.png) | Each error of a page carries the email of the signed-in user, set by `request_context()`. | [production_signals.py](https://github.com/mbaissas/oceens-cws-2026/blob/ede8af2386f06aa6511973c7c00bffd567f57183/src/oceens/production_signals.py#L74-L84) |
+| C3.b | [c3d-missing-price.png](c3d-missing-price.png) | The daemon works for no signed-in user: its errors carry its own name, `oceens-summaries`. | [summaries_generator_daemon.py](https://github.com/mbaissas/oceens-cws-2026/blob/ede8af2386f06aa6511973c7c00bffd567f57183/src/oceens/summaries_generator_daemon.py#L388) |
+| C3.b | [c3b-logs-staging.png](c3b-logs-staging.png) | The app and the daemon send their logs under two names, with their environment. | [PR #13](https://github.com/mbaissas/oceens-cws-2026/pull/13) |
+| C3.c | [c3c-error-list.png](c3c-error-list.png) | The four errors, with their occurrences and users, a few minutes after we caused them. PostHog gives the export "High" and the lost answers "Medium". | [The ranking](../production-errors.md#2-the-ranking-c3c) |
+| C3.c | [c3-logs-timeouts-fixed-staging.png](c3-logs-timeouts-fixed-staging.png) | The logs can be trusted to count requests: the timeouts that could lose some stopped in staging after the fix. | [PR #15](https://github.com/mbaissas/oceens-cws-2026/pull/15) |
+| C3.d | [c3d-error-list-after-1h.png](c3d-error-list-after-1h.png) | The missing price: 121 occurrences in 62 minutes, always at the same rate, and 1 user, the daemon. Left for later. | [The decision](../production-errors.md#3-left-for-later-error-3-the-missing-price-c3d) |
+| C3.e | [c3e-requests-after.png](c3e-requests-after.png) | After the Promotion, the five sendings that failed before are answered `200`. | [Promotion #6](https://github.com/mbaissas/oceens-cws-2026/actions/runs/53166941957) |
+| C3.e | [c3e-error-gone.png](c3e-error-gone.png) | The error of the lost answers stays at 5 occurrences, all from before the fix. | [PR #16](https://github.com/mbaissas/oceens-cws-2026/pull/16) |
+| C3.e | [c3e-student-saved.png](c3e-student-saved.png) | The same student now gets a confirmation. | [The proof](../production-errors.md#4-the-fix-of-error-2-proved-in-production-c3e) |
+| C3.f | [c3f-thread-users.png](c3f-thread-users.png) | The signal that misled: one person opened the charts page 8 times, and PostHog counts 8 users, each with a random id. | [The cause](../production-errors.md#5-the-signal-that-misled-one-person-counted-as-8-users-c3f) |
+| C3.f | [c3f-error-list-after.png](c3f-error-list-after.png) | After the change, two people opened the page 10 times: 10 occurrences, 2 users. | [Promotion #7](https://github.com/mbaissas/oceens-cws-2026/actions/runs/53172001672) |
+| C3.f | [c3f-thread-users-after.png](c3f-thread-users-after.png) | Each of the 10 errors carries the email of the person who opened the page. No random id is left. | [PR #17](https://github.com/mbaissas/oceens-cws-2026/pull/17) |
