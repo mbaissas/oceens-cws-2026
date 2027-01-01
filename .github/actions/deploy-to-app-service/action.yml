@@ -21,6 +21,15 @@ inputs:
   dev-login-key:
     description: This environment's DEV_LOGIN_KEY.
     required: true
+  posthog-project-token:
+    description: POSTHOG_PROJECT_TOKEN, the same for both environments.
+    required: true
+  posthog-host:
+    description: POSTHOG_HOST, where PostHog receives the signals.
+    required: true
+  posthog-environment:
+    description: POSTHOG_ENVIRONMENT, staging or production.
+    required: true
 
 outputs:
   url:
@@ -30,6 +39,23 @@ outputs:
 runs:
   using: composite
   steps:
+    # GitHub does not enforce `required`, and a missing value arrives empty.
+    # Without the token, the app would run and send nothing. With the token
+    # alone, it would refuse to start. Checked before anything is changed.
+    - name: Check that the PostHog settings are there
+      shell: bash
+      env:
+        POSTHOG_PROJECT_TOKEN: ${{ inputs.posthog-project-token }}
+        POSTHOG_HOST: ${{ inputs.posthog-host }}
+        POSTHOG_ENVIRONMENT: ${{ inputs.posthog-environment }}
+      run: |
+        for name in POSTHOG_PROJECT_TOKEN POSTHOG_HOST POSTHOG_ENVIRONMENT; do
+          if [ -z "${!name}" ]; then
+            echo "::error::$name is missing from this GitHub Environment."
+            exit 1
+          fi
+        done
+
     # The address has a random suffix and a region, so it cannot be guessed
     # from the app's name: Azure is asked for it.
     - name: Read the app's address in Azure
@@ -63,6 +89,9 @@ runs:
         APP_NAME: ${{ inputs.app-name }}
         SECRET_KEY: ${{ inputs.secret-key }}
         DEV_LOGIN_KEY: ${{ inputs.dev-login-key }}
+        POSTHOG_PROJECT_TOKEN: ${{ inputs.posthog-project-token }}
+        POSTHOG_HOST: ${{ inputs.posthog-host }}
+        POSTHOG_ENVIRONMENT: ${{ inputs.posthog-environment }}
       run: |
         az webapp config appsettings set \
           --resource-group "$RESOURCE_GROUP" --name "$APP_NAME" --output none \
@@ -72,7 +101,10 @@ runs:
             AUTH_MODE=dev \
             RUN_SUMMARIES_DAEMON=1 \
             "SECRET_KEY=$SECRET_KEY" \
-            "DEV_LOGIN_KEY=$DEV_LOGIN_KEY"
+            "DEV_LOGIN_KEY=$DEV_LOGIN_KEY" \
+            "POSTHOG_PROJECT_TOKEN=$POSTHOG_PROJECT_TOKEN" \
+            "POSTHOG_HOST=$POSTHOG_HOST" \
+            "POSTHOG_ENVIRONMENT=$POSTHOG_ENVIRONMENT"
 
     - name: Run the image
       shell: bash

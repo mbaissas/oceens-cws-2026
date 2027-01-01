@@ -278,6 +278,26 @@ variable the code reads, with its default.
 | `DEFAULT_PROVIDER_KEY_ENV` | no (default `LLM_API_KEY`) | Name of the variable holding the default provider's key, not the key itself. Must start with `LLM_` or end with `_API_KEY`. |
 | `RUN_SUMMARIES_DAEMON` | no | `1`/`true`/`yes`/`on` starts the summaries daemon alongside Uvicorn. Set it whenever the application is the only process that runs, as with the image or Docker Compose: otherwise requested summaries stay pending, with no error to say so. Leave it unset where something else starts `oceens-summaries`, as `launch.sh` does, or two daemons run. |
 | `FORWARDED_ALLOW_IPS` | behind a proxy that ends TLS | Comma-separated addresses of the proxies whose `X-Forwarded-Proto` and `X-Forwarded-For` Uvicorn believes, or `*` for any. Defaults to `127.0.0.1`. Behind a proxy that ends TLS, set it to that proxy's address as the application sees it: otherwise the application builds its links with `http`, and the browser blocks the pages' CSS as mixed content. The Docker image sets `*`, since its proxy's address is only known at deploy time (on Azure App Service, it is not fixed); set the proxy's address instead where you know it. |
+| `POSTHOG_PROJECT_TOKEN` | no | Project token (`phc_…`) of the PostHog project that receives the production signals. |
+| `POSTHOG_HOST` | with `POSTHOG_PROJECT_TOKEN` | PostHog ingestion host, `https://eu.i.posthog.com`. |
+| `POSTHOG_ENVIRONMENT` | with `POSTHOG_PROJECT_TOKEN` | `staging` or `production`: the `environment` property of every exception, the `deployment.environment` attribute of every log. |
+
+`.env.example` lists the three `POSTHOG_*` settings commented out and with no value. Their
+values go only in the host's settings of a deployed environment, never committed. With all
+three set, the application and the summaries daemon send their unhandled exceptions to
+PostHog Error tracking, and their logs to PostHog Logs, including Uvicorn's access log
+(`uvicorn.access`): one line per request, so the requests of each route can be counted
+beside its errors. The daemon also sends each
+provider failure it catches, besides logging it and filing it in the summary. The
+application's exceptions are identified by the signed-in user's email. The daemon works
+for no signed-in user, and invents none: everything it sends carries its own name,
+`oceens-summaries`, as its `distinct_id`, and what it sends while summarising a survey
+carries that survey's `survey_id`, so that its errors are counted in surveys. With
+`POSTHOG_PROJECT_TOKEN` unset (a laptop, a fresh clone), nothing is sent and the service
+runs as before. Set all three, or none: with `POSTHOG_PROJECT_TOKEN` set but
+`POSTHOG_HOST` or `POSTHOG_ENVIRONMENT` missing, the application and the daemon refuse to
+start (exit code 1) and name the missing setting, e.g. `ValueError: POSTHOG_ENVIRONMENT
+missing`, so that a staging's errors never mix silently with production's.
 
 `SECRET_KEY` signs the session cookies: anyone who knows it can forge an admin session. It
 is **required unless `AUTH_MODE=dev`**: when missing or empty, the application logs a
