@@ -823,12 +823,16 @@ def export_sondage_csv(request: Request, survey_id: int, session: SessionDep):
     return resp
 
 
-def _refresh_statistics(survey_id: int) -> None:
-    """Recalcule les statistiques d'un sondage, hors de la requête."""
-    context = get_visualisation_context2(survey_id)
-    logger.info(
-        "Statistiques du sondage %s recalculées : %s", survey_id, context["stats"]
-    )
+def _refresh_statistics(survey_id: int, signals, email: str) -> None:
+    """Recalcule les statistiques d'un sondage, hors de la requête.
+
+    `email` is the person who opened the page: an error here is sent under it.
+    """
+    with signals.user_context(email):
+        context = get_visualisation_context2(survey_id)
+        logger.info(
+            "Statistiques du sondage %s recalculées : %s", survey_id, context["stats"]
+        )
 
 
 @router.get("/surveys/{survey_id}/visualisation", response_class=HTMLResponse)
@@ -869,7 +873,9 @@ def visualisation_page(request: Request, survey_id: int, session: SessionDep):
     # Les statistiques sont recalculées dans un thread, lancé une fois la page
     # envoyée : l'utilisateur n'attend pas le calcul.
     refresh = threading.Thread(
-        target=_refresh_statistics, args=(survey_id,), daemon=True
+        target=_refresh_statistics,
+        args=(survey_id, request.app.state.production_signals, user["email"]),
+        daemon=True,
     )
     return templates.TemplateResponse(
         request=request,
